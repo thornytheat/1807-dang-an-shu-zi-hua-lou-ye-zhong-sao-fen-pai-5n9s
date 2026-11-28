@@ -12,6 +12,7 @@
 | M6 | scanner_shift · 按历史分桶和工位构成报告分布变化 | 卷宗重扫单 | `src/scanproof/scanner_shift/service.py` | `tests/test_scanner_shift.py` |
 | M7 | rescan_assignment · 按多条状态约束和可用容量形成处置单 | 卷宗重扫单 | `src/scanproof/rescan_assignment/service.py` | `tests/test_rescan_assignment.py` |
 | M8 | accession_log · 原子签发、并发拦截和 CSV 守恒导出 | 卷宗重扫单 | `src/scanproof/accession_log/service.py` | `tests/test_accession_log.py` |
+| M9 | spot_audit · 已签回执抽检单的条件泊松设计、重试不换样与 HT 漏页率估计 | 卷宗重扫单 | `src/scanproof/spot_audit/service.py` | `tests/test_spot_audit.py` |
 
 ## 陷阱登记
 
@@ -27,9 +28,14 @@
 | TRAP-44 | 分布外警戒转人工 | 显式边界验证与可定位回执 | `src/scanproof/page_probes/service.py` | `tests/test_page_probes.py::test_ood_can_veto_a_high_point_forecast` |
 | TRAP-53 | 逐笔与批量推断一致 | 显式边界验证与可定位回执 | `src/scanproof/missing_boost/service.py` | `tests/test_missing_boost.py::test_batch_and_singleton_agree` |
 | TRAP-54 | 上游变化更新预览指纹 | 显式边界验证与可定位回执 | `src/scanproof/accession_log/service.py` | `tests/test_accession_log.py::test_changed_input_rejects_old_preview` |
+| TRAP-60 | 低风险卷被排除在样本外导致整池率估不准 | 条件泊松设计保证每卷正入样概率，容量不足直接拒签 | `src/scanproof/spot_audit/design.py` | `tests/test_spot_audit.py::test_every_drawn_roster_respects_budget_and_every_unit_has_chance` |
+| TRAP-61 | 未结案样本被当成无漏页 | 结案前拒绝估算，HT 概率取自签发快照 | `src/scanproof/spot_audit/estimator.py` | `tests/test_spot_audit.py::test_ht_estimate_matches_known_population_and_rejects_open_orders` |
+| TRAP-62 | 签发重试换样或改概率 | 确定性种子 + 重放标识绑定，重试只回放原名单 | `src/scanproof/spot_audit/store.py` | `tests/test_spot_audit.py::test_retry_replays_same_roster_and_probabilities` |
 
 ## 对账与不变量规则
 
 - 扫描台分钟 = 已预留量 + 剩余量。
 - 预览绑定输入数据、建模结果和容量参数。签发凭当前版本比较并返回可回放快照。
 - 原始交付数量等于接收笔数和隔离笔数之和。
+- 抽检名单总工时恒不超过抽检分钟；每卷在签发时都有正入样概率，否则拒签。
+- 抽检单的名单与入样/联合概率在签发时固化，重试不换样；漏页率只用结案样本按签发概率做 HT 估计。
